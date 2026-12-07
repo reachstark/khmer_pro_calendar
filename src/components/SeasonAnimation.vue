@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, onUnmounted, nextTick } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { X } from 'lucide-vue-next'
 import lottie, { type AnimationItem } from 'lottie-web'
 import { useCalendarState } from '@/composables/useCalendarState'
@@ -207,7 +207,18 @@ watch(
   },
 )
 
+const viewportWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1440)
+
+function handleViewportResize() {
+  viewportWidth.value = window.innerWidth
+}
+
+onMounted(() => {
+  window.addEventListener('resize', handleViewportResize, { passive: true })
+})
+
 onUnmounted(() => {
+  window.removeEventListener('resize', handleViewportResize)
   if (bannerTimer) clearTimeout(bannerTimer)
   if (knyBannerTimer) clearTimeout(knyBannerTimer)
   cleanUpLottie()
@@ -219,8 +230,8 @@ const isDrySeason = computed(
   () => !isDecember.value && (currentMonth.value <= 3 || currentMonth.value === 10),
 )
 
-// Falling snowflakes using the custom snowflake asset:
-const snowflakes = Array.from({ length: 42 }, (_, i) => ({
+// Falling snowflakes using the custom snowflake asset (reduced on mobile/tablet for clarity & GPU comfort):
+const allSnowflakes = Array.from({ length: 42 }, (_, i) => ({
   id: i,
   left: `${Number(((i * 2.38 + (i % 7) * 3.4) % 98).toFixed(2))}%`,
   size: 15 + (i % 7) * 3.5, // 15px to 36px for natural depth
@@ -229,6 +240,18 @@ const snowflakes = Array.from({ length: 42 }, (_, i) => ({
   opacity: Number((0.75 + (i % 4) * 0.07).toFixed(2)), // 0.75 to 0.96
   wobbleDuration: `${Number((2.5 + (i % 5) * 0.5).toFixed(1))}s`, // 2.5s to 4.5s
 }))
+
+const snowflakes = computed(() => {
+  if (viewportWidth.value < 640) {
+    // 14 evenly distributed snowflakes on mobile phones
+    return allSnowflakes.filter((_, idx) => idx % 3 === 0)
+  }
+  if (viewportWidth.value < 1024) {
+    // 24 evenly distributed snowflakes on tablets
+    return allSnowflakes.filter((_, idx) => idx % 7 < 4)
+  }
+  return allSnowflakes
+})
 
 const raindrops = Array.from({ length: 36 }, (_, i) => ({
   id: i,

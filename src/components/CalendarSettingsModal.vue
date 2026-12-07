@@ -19,6 +19,7 @@ import {
   type AppTheme,
   type FontSizeScale,
   type FontFamilyOption,
+  type MiniToolsPosition,
 } from '@/composables/useCalendarSettings'
 import { useVisitorCount } from '@/composables/useVisitorCount'
 
@@ -39,7 +40,20 @@ const {
   toggleSeasonsAnim,
   enableMiniTools,
   toggleMiniTools,
+  miniToolsPosition,
+  setMiniToolsPosition,
 } = useCalendarSettings()
+
+const miniToolsCornerOptions: {
+  id: Exclude<MiniToolsPosition, 'custom'>
+  labelKh: string
+  labelEn: string
+}[] = [
+  { id: 'top-left', labelKh: 'លើឆ្វេង', labelEn: 'Top Left' },
+  { id: 'top-right', labelKh: 'លើស្តាំ', labelEn: 'Top Right' },
+  { id: 'bottom-left', labelKh: 'ក្រោមឆ្វេង', labelEn: 'Bottom Left' },
+  { id: 'bottom-right', labelKh: 'ក្រោមស្តាំ', labelEn: 'Bottom Right' },
+]
 
 const themeOptions: { id: AppTheme; labelKh: string; labelEn: string; icon: Component }[] = [
   { id: 'light', labelKh: 'ពន្លឺ', labelEn: 'Light', icon: Sun },
@@ -328,42 +342,83 @@ const fontFamilyOptions: {
           </button>
         </div>
 
-        <!-- 7. Desktop Mini Tools Toggle (Desktop Exclusive, Disabled by Default) -->
+        <!-- 7. Desktop Mini Tools Toggle & Position (Desktop Exclusive, Enabled by Default) -->
         <div
-          class="hidden lg:flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/50"
+          class="hidden lg:block rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/50 space-y-3"
         >
-          <div class="flex items-center gap-2.5 pr-3">
-            <div
-              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300"
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5 pr-3">
+              <div
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300"
+              >
+                <Wrench class="h-4 w-4" />
+              </div>
+              <div>
+                <p class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
+                  ឧបករណ៍ជំនួយ (Desktop Mini Tools)
+                </p>
+                <p class="text-[11px] text-slate-600 dark:text-slate-400">
+                  បង្ហាញផ្ទាំងឧបករណ៍ជំនួយ សម្រាប់បំប្លែងលេខជាអក្សរ គណនាថ្ងៃ អាយុ និងសករាជ
+                </p>
+              </div>
+            </div>
+
+            <!-- Switch Toggle -->
+            <button
+              type="button"
+              role="switch"
+              aria-label="ឧបករណ៍ជំនួយ (Desktop Mini Tools)"
+              :aria-checked="enableMiniTools"
+              @click="toggleMiniTools"
+              class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+              :class="enableMiniTools ? 'bg-amber-500' : 'bg-slate-300 dark:bg-slate-700'"
             >
-              <Wrench class="h-4 w-4" />
-            </div>
-            <div>
-              <p class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
-                ឧបករណ៍ជំនួយ (Desktop Mini Tools)
-              </p>
-              <p class="text-[11px] text-slate-600 dark:text-slate-400">
-                បង្ហាញផ្ទាំងឧបករណ៍ជំនួយនៅជ្រុងក្រោមខាងឆ្វេង សម្រាប់បំប្លែងលេខជាអក្សរ គណនាថ្ងៃ អាយុ
-                និងសករាជ
-              </p>
-            </div>
+              <span
+                class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+                :class="enableMiniTools ? 'translate-x-5' : 'translate-x-0'"
+              ></span>
+            </button>
           </div>
 
-          <!-- Switch Toggle -->
-          <button
-            type="button"
-            role="switch"
-            aria-label="ឧបករណ៍ជំនួយ (Desktop Mini Tools)"
-            :aria-checked="enableMiniTools"
-            @click="toggleMiniTools"
-            class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
-            :class="enableMiniTools ? 'bg-amber-500' : 'bg-slate-300 dark:bg-slate-700'"
+          <!-- Corner Position Selector -->
+          <div
+            v-if="enableMiniTools"
+            class="border-t border-slate-200/80 pt-3 dark:border-slate-700/80 space-y-2"
           >
-            <span
-              class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
-              :class="enableMiniTools ? 'translate-x-5' : 'translate-x-0'"
-            ></span>
-          </button>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-700 dark:text-slate-200">
+                ទីតាំងផ្ទាំងឧបករណ៍ (Position)
+              </span>
+              <span
+                v-if="miniToolsPosition === 'custom'"
+                class="rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300"
+              >
+                ទីតាំងអូសដោយផ្ទាល់ (Custom)
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              <button
+                v-for="corner in miniToolsCornerOptions"
+                :key="corner.id"
+                type="button"
+                @click="setMiniToolsPosition(corner.id)"
+                class="rounded-xl border px-2.5 py-2 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-500"
+                :class="
+                  miniToolsPosition === corner.id
+                    ? 'border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300 font-bold'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-amber-500/60 hover:bg-amber-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-amber-400/60'
+                "
+              >
+                <p class="text-xs font-bold leading-tight">{{ corner.labelKh }}</p>
+                <p class="text-[10px] opacity-75 font-normal">{{ corner.labelEn }}</p>
+              </button>
+            </div>
+
+            <p class="text-[10px] text-slate-500 dark:text-slate-400">
+              អ្នកក៏អាចចាប់អូសប៊ូតុងចំណុច (Grip) នៅលើផ្ទាំងឧបករណ៍ ដើម្បីផ្លាស់ទីទៅគ្រប់ទីតាំងលើអេក្រង់។
+            </p>
+          </div>
         </div>
       </div>
 

@@ -15,8 +15,13 @@ import {
   X,
   ArrowLeftRight,
   Calendar,
+  GripVertical,
+  Move,
 } from 'lucide-vue-next'
-import { useCalendarSettings } from '@/composables/useCalendarSettings'
+import {
+  useCalendarSettings,
+  type MiniToolsPosition,
+} from '@/composables/useCalendarSettings'
 import { useCalendarState } from '@/composables/useCalendarState'
 import { toKhmerNumber } from '@/utils/khmerCalendar'
 import {
@@ -36,15 +41,182 @@ import {
 
 type ToolId = 'all' | 'number-to-text' | 'date-span' | 'age-lookup' | 'era-numerals'
 
-const { enableMiniTools } = useCalendarSettings()
+const {
+  enableMiniTools,
+  miniToolsPosition,
+  miniToolsCoords,
+  setMiniToolsPosition,
+  setMiniToolsCustomCoords,
+} = useCalendarSettings()
 const { isSearchOpen, isSettingsOpen, selectedDate, goToDate } = useCalendarState()
 
-const isDesktop = ref(typeof window !== 'undefined' ? window.innerWidth >= 1024 : false)
+const dockEl = ref<HTMLElement | null>(null)
+const viewportW = ref(typeof window !== 'undefined' ? window.innerWidth : 1440)
+const viewportH = ref(typeof window !== 'undefined' ? window.innerHeight : 900)
+const isDesktop = computed(() => viewportW.value >= 1024)
+
 const isExpanded = ref(false)
+const isPositionPickerOpen = ref(false)
 const activeTool = ref<ToolId>('all')
 const lastUsedTool = ref<Exclude<ToolId, 'all'> | null>(null)
 const copiedKey = ref<string | null>(null)
 let copyTimer: ReturnType<typeof setTimeout> | null = null
+
+// Pointer Drag Positioning State
+const isDraggingDock = ref(false)
+const liveDragPos = ref<{ left: number; top: number } | null>(null)
+let dragPointerId: number | null = null
+let dragOffsetX = 0
+let dragOffsetY = 0
+let dragWidth = 240
+let dragHeight = 60
+
+const cornerPresets: {
+  id: Exclude<MiniToolsPosition, 'custom'>
+  shortKh: string
+  labelEn: string
+}[] = [
+  { id: 'top-left', shortKh: 'លើឆ្វេង', labelEn: 'Top-Left' },
+  { id: 'top-right', shortKh: 'លើស្តាំ', labelEn: 'Top-Right' },
+  { id: 'bottom-left', shortKh: 'ក្រោមឆ្វេង', labelEn: 'Bottom-Left' },
+  { id: 'bottom-right', shortKh: 'ក្រោមស្តាំ', labelEn: 'Bottom-Right' },
+]
+
+function selectCornerPreset(pos: Exclude<MiniToolsPosition, 'custom'>) {
+  setMiniToolsPosition(pos)
+  isPositionPickerOpen.value = false
+}
+
+function startDockDrag(e: PointerEvent) {
+  if (e.button !== 0 || !dockEl.value) return
+  e.preventDefault()
+  const rect = dockEl.value.getBoundingClientRect()
+  dragPointerId = e.pointerId
+  dragOffsetX = e.clientX - rect.left
+  dragOffsetY = e.clientY - rect.top
+  dragWidth = rect.width
+  dragHeight = rect.height
+  isDraggingDock.value = true
+  liveDragPos.value = { left: rect.left, top: rect.top }
+
+  window.addEventListener('pointermove', onDockPointerMove)
+  window.addEventListener('pointerup', onDockPointerUp)
+  window.addEventListener('pointercancel', onDockPointerUp)
+}
+
+function onDockPointerMove(e: PointerEvent) {
+  if (!isDraggingDock.value || (dragPointerId !== null && e.pointerId !== dragPointerId)) return
+  const margin = 12
+  const maxLeft = Math.max(margin, window.innerWidth - dragWidth - margin)
+  const maxTop = Math.max(margin, window.innerHeight - dragHeight - margin)
+  const nextLeft = Math.min(maxLeft, Math.max(margin, e.clientX - dragOffsetX))
+  const nextTop = Math.min(maxTop, Math.max(margin, e.clientY - dragOffsetY))
+  liveDragPos.value = { left: Math.round(nextLeft), top: Math.round(nextTop) }
+}
+
+function onDockPointerUp(e: PointerEvent) {
+  if (!isDraggingDock.value || (dragPointerId !== null && e.pointerId !== dragPointerId)) return
+  cleanupDragListeners()
+
+  if (dockEl.value) {
+    const rect = dockEl.value.getBoundingClientRect()
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const centerX = rect.left + rect.width / 2
+    const centerY = rect.top + rect.height / 2
+    const anchorX = centerX > vw / 2 ? 'right' : 'left'
+    const anchorY = centerY > vh / 2 ? 'bottom' : 'top'
+    const x = anchorX === 'right' ? Math.max(12, vw - rect.right) : Math.max(12, rect.left)
+    const y = anchorY === 'bottom' ? Math.max(12, vh - rect.bottom) : Math.max(12, rect.top)
+    setMiniToolsCustomCoords({ x, y, anchorX, anchorY })
+  }
+
+  isDraggingDock.value = false
+  liveDragPos.value = null
+  dragPointerId = null
+}
+
+function cleanupDragListeners() {
+  window.removeEventListener('pointermove', onDockPointerMove)
+  window.removeEventListener('pointerup', onDockPointerUp)
+  window.removeEventListener('pointercancel', onDockPointerUp)
+}
+
+const isTopAnchored = computed(() => {
+  if (miniToolsPosition.value === 'top-left' || miniToolsPosition.value === 'top-right') {
+    return true
+  }
+  if (miniToolsPosition.value === 'custom' && miniToolsCoords.value) {
+    return miniToolsCoords.value.anchorY === 'top'
+  }
+  return false
+})
+
+const dockPositionClasses = computed(() => {
+  if (liveDragPos.value) return ''
+  switch (miniToolsPosition.value) {
+    case 'bottom-right':
+      return 'bottom-5 right-5'
+    case 'top-left':
+      return 'top-20 left-5'
+    case 'top-right':
+      return 'top-20 right-5'
+    case 'custom':
+      return ''
+    case 'bottom-left':
+    default:
+      return 'bottom-5 left-5'
+  }
+})
+
+const dockInlineStyle = computed<Record<string, string> | undefined>(() => {
+  if (liveDragPos.value) {
+    return {
+      left: `${liveDragPos.value.left}px`,
+      top: `${liveDragPos.value.top}px`,
+    }
+  }
+
+  if (miniToolsPosition.value !== 'custom' || !miniToolsCoords.value) {
+    return undefined
+  }
+
+  const c = miniToolsCoords.value
+  const clampedX = Math.max(12, Math.min(c.x, Math.max(12, viewportW.value - 280)))
+  const clampedY = Math.max(12, Math.min(c.y, Math.max(12, viewportH.value - 110)))
+
+  const style: Record<string, string> = {}
+  if (c.anchorX === 'right') {
+    style.right = `${clampedX}px`
+  } else {
+    style.left = `${clampedX}px`
+  }
+
+  if (c.anchorY === 'top') {
+    style.top = `${clampedY}px`
+  } else {
+    style.bottom = `${clampedY}px`
+  }
+
+  return style
+})
+
+const expandedMaxHeightStyle = computed<Record<string, string>>(() => {
+  if (miniToolsPosition.value === 'custom' && miniToolsCoords.value) {
+    const clampedY = Math.max(12, Math.min(miniToolsCoords.value.y, viewportH.value - 110))
+    return {
+      maxHeight: `min(37.5rem, calc(100vh - ${clampedY + 24}px))`,
+    }
+  }
+  if (isTopAnchored.value) {
+    return {
+      maxHeight: 'min(37.5rem, calc(100vh - 6rem))',
+    }
+  }
+  return {
+    maxHeight: 'min(37.5rem, calc(100vh - 2.75rem))',
+  }
+})
 
 const secondaryTools: {
   id: Exclude<ToolId, 'all' | 'number-to-text'>
@@ -91,6 +263,9 @@ function openTool(id: Exclude<ToolId, 'all'>) {
 
 function toggleExpand() {
   isExpanded.value = !isExpanded.value
+  if (!isExpanded.value) {
+    isPositionPickerOpen.value = false
+  }
 }
 
 function copyText(text: string, key: string) {
@@ -226,15 +401,21 @@ const numeralArabicOutput = computed(() => toArabicNumber(numeralTextInput.value
 // Desktop Viewport & Escape Key Handling
 // ============================================================================
 function handleResize() {
-  isDesktop.value = window.innerWidth >= 1024
+  viewportW.value = window.innerWidth
+  viewportH.value = window.innerHeight
   if (!isDesktop.value && isExpanded.value) {
     isExpanded.value = false
+    isPositionPickerOpen.value = false
   }
 }
 
 function handleKeyDown(e: KeyboardEvent) {
   if (e.key === 'Escape' && isExpanded.value) {
     if (isSearchOpen.value || isSettingsOpen.value || selectedDate.value) return
+    if (isPositionPickerOpen.value) {
+      isPositionPickerOpen.value = false
+      return
+    }
     isExpanded.value = false
   }
 }
@@ -247,6 +428,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
   window.removeEventListener('keydown', handleKeyDown)
+  cleanupDragListeners()
   if (copyTimer) clearTimeout(copyTimer)
 })
 </script>
@@ -254,49 +436,78 @@ onUnmounted(() => {
 <template>
   <aside
     v-if="enableMiniTools && isDesktop"
+    ref="dockEl"
     aria-label="ឧបករណ៍ជំនួយ (Desktop Mini Tools)"
-    class="mini-tools-dock fixed bottom-5 left-5 z-40 hidden lg:block"
+    class="mini-tools-dock fixed z-40 hidden lg:block"
+    :class="[dockPositionClasses, isDraggingDock ? 'select-none' : '']"
+    :style="dockInlineStyle"
   >
-    <!-- Collapsed Launcher Bar -->
-    <button
+    <!-- Collapsed Launcher Bar with Drag Handle -->
+    <div
       v-if="!isExpanded"
-      type="button"
-      @click="toggleExpand"
-      :aria-expanded="false"
-      class="group flex items-center gap-3 rounded-2xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-left shadow-xl shadow-slate-900/15 ring-1 ring-slate-900/5 transition-colors hover:border-amber-500 hover:bg-amber-50/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 dark:border-amber-500/50 dark:bg-slate-900 dark:shadow-[0_18px_42px_-10px_rgba(0,0,0,0.85)] dark:ring-1 dark:ring-amber-400/20 dark:hover:border-amber-400 dark:hover:bg-slate-800"
+      class="flex items-stretch overflow-hidden rounded-2xl border border-slate-300/90 bg-white shadow-xl shadow-slate-900/15 ring-1 ring-slate-900/5 transition-colors hover:border-amber-500 dark:border-amber-500/50 dark:bg-slate-900 dark:shadow-[0_18px_42px_-10px_rgba(0,0,0,0.85)] dark:ring-1 dark:ring-amber-400/20 dark:hover:border-amber-400"
     >
+      <!-- Drag Grip Zone -->
       <div
-        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 transition-colors group-hover:bg-amber-500 group-hover:text-slate-950 dark:bg-amber-500/25 dark:text-amber-300 dark:group-hover:bg-amber-400 dark:group-hover:text-slate-950"
+        data-testid="mini-tools-drag-grip"
+        @pointerdown="startDockDrag"
+        title="ចាប់អូសដើម្បីប្តូរទីតាំង (Drag to move)"
+        class="flex w-7 shrink-0 cursor-grab items-center justify-center border-r border-slate-200/90 bg-slate-50/90 text-slate-400 transition-colors hover:bg-amber-500/15 hover:text-amber-700 active:cursor-grabbing dark:border-slate-700/90 dark:bg-slate-800/80 dark:text-slate-400 dark:hover:bg-amber-500/20 dark:hover:text-amber-300 touch-none"
       >
-        <Wrench class="h-4 w-4" />
+        <GripVertical class="h-4 w-4" />
       </div>
-      <div class="min-w-0 pr-1">
-        <p
-          class="text-xs font-bold text-slate-900 transition-colors group-hover:text-amber-900 dark:text-white dark:group-hover:text-amber-300 leading-tight"
+
+      <!-- Expand Trigger Button -->
+      <button
+        type="button"
+        @click="toggleExpand"
+        :aria-expanded="false"
+        class="group flex flex-1 items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-amber-50/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-500 dark:hover:bg-slate-800"
+      >
+        <div
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 transition-colors group-hover:bg-amber-500 group-hover:text-slate-950 dark:bg-amber-500/25 dark:text-amber-300 dark:group-hover:bg-amber-400 dark:group-hover:text-slate-950"
         >
-          ឧបករណ៍ជំនួយ
-        </p>
-        <p class="text-[11px] font-medium text-slate-600 dark:text-slate-300 leading-tight mt-0.5">
-          {{ collapsedSubtitle }}
-        </p>
-      </div>
-      <div
-        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-700 transition-colors group-hover:border-amber-500 group-hover:bg-amber-500 group-hover:text-slate-950 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 dark:group-hover:border-amber-400 dark:group-hover:bg-amber-400 dark:group-hover:text-slate-950"
-      >
-        <ChevronUp class="h-4 w-4" />
-      </div>
-    </button>
+          <Wrench class="h-4 w-4" />
+        </div>
+        <div class="min-w-0 pr-1">
+          <p
+            class="text-xs font-bold text-slate-900 transition-colors group-hover:text-amber-900 dark:text-white dark:group-hover:text-amber-300 leading-tight"
+          >
+            ឧបករណ៍ជំនួយ
+          </p>
+          <p class="text-[11px] font-medium text-slate-600 dark:text-slate-300 leading-tight mt-0.5">
+            {{ collapsedSubtitle }}
+          </p>
+        </div>
+        <div
+          class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-700 transition-colors group-hover:border-amber-500 group-hover:bg-amber-500 group-hover:text-slate-950 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 dark:group-hover:border-amber-400 dark:group-hover:bg-amber-400 dark:group-hover:text-slate-950"
+        >
+          <component :is="isTopAnchored ? ChevronDown : ChevronUp" class="h-4 w-4" />
+        </div>
+      </button>
+    </div>
 
     <!-- Expanded Mini Tools Card -->
     <section
       v-else
-      class="flex w-[24.5rem] xl:w-[26rem] max-h-[min(37.5rem,calc(100vh-5rem))] flex-col overflow-hidden rounded-2xl border border-slate-300/90 bg-white shadow-2xl shadow-slate-900/20 ring-1 ring-slate-900/5 dark:border-amber-500/45 dark:bg-slate-900 dark:shadow-[0_24px_56px_-12px_rgba(0,0,0,0.9)] dark:ring-1 dark:ring-amber-400/20"
+      :style="expandedMaxHeightStyle"
+      class="flex w-[24.5rem] xl:w-[26rem] flex-col overflow-hidden rounded-2xl border border-slate-300/90 bg-white shadow-2xl shadow-slate-900/20 ring-1 ring-slate-900/5 dark:border-amber-500/45 dark:bg-slate-900 dark:shadow-[0_24px_56px_-12px_rgba(0,0,0,0.9)] dark:ring-1 dark:ring-amber-400/20"
     >
       <!-- Card Header -->
       <div
-        class="flex items-center justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-amber-50/80 via-white to-slate-50 px-4 py-3 dark:border-slate-700/90 dark:from-amber-500/15 dark:via-slate-800/95 dark:to-slate-900"
+        class="flex items-center justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-amber-50/80 via-white to-slate-50 px-3 py-2.5 dark:border-slate-700/90 dark:from-amber-500/15 dark:via-slate-800/95 dark:to-slate-900"
       >
-        <div class="flex items-center gap-2.5 min-w-0">
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <!-- Drag Handle in Expanded Header -->
+          <div
+            data-testid="mini-tools-expanded-grip"
+            @pointerdown="startDockDrag"
+            title="ចាប់អូសដើម្បីប្តូរទីតាំង (Drag to move)"
+            class="flex h-8 w-6 shrink-0 cursor-grab items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-amber-500/15 hover:text-amber-700 active:cursor-grabbing dark:text-slate-400 dark:hover:bg-amber-500/20 dark:hover:text-amber-300 touch-none"
+          >
+            <GripVertical class="h-4 w-4" />
+          </div>
+
           <button
             v-if="activeTool !== 'all'"
             type="button"
@@ -316,7 +527,11 @@ onUnmounted(() => {
             <Wrench class="h-4 w-4" />
           </div>
 
-          <div class="min-w-0">
+          <div
+            @pointerdown="startDockDrag"
+            class="min-w-0 flex-1 cursor-grab active:cursor-grabbing touch-none"
+            title="ចាប់អូសដើម្បីប្តូរទីតាំង"
+          >
             <h2 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
               ឧបករណ៍ជំនួយ
             </h2>
@@ -330,15 +545,69 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <button
-          type="button"
-          @click="toggleExpand"
-          aria-label="បង្រួមផ្ទាំងឧបករណ៍ (Collapse Mini Tools)"
-          title="បង្រួម (Esc)"
-          class="group flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-600 transition-colors hover:border-amber-500 hover:bg-amber-500 hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-amber-400 dark:hover:bg-amber-400 dark:hover:text-slate-950"
-        >
-          <ChevronDown class="h-4 w-4" />
-        </button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Quick Position Corner Picker Toggle -->
+          <button
+            type="button"
+            @click="isPositionPickerOpen = !isPositionPickerOpen"
+            :aria-expanded="isPositionPickerOpen"
+            aria-label="ប្តូរទីតាំងផ្ទាំងឧបករណ៍ (Adjust Dock Position)"
+            title="ប្តូរទីតាំង (Position)"
+            class="group flex h-8 w-8 items-center justify-center rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+            :class="
+              isPositionPickerOpen
+                ? 'border-amber-500 bg-amber-500 text-slate-950 dark:border-amber-400 dark:bg-amber-400 dark:text-slate-950'
+                : 'border-slate-300 bg-white text-slate-600 hover:border-amber-500 hover:bg-amber-500 hover:text-slate-950 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-amber-400 dark:hover:bg-amber-400 dark:hover:text-slate-950'
+            "
+          >
+            <Move class="h-3.5 w-3.5" />
+          </button>
+
+          <!-- Collapse Button -->
+          <button
+            type="button"
+            @click="toggleExpand"
+            aria-label="បង្រួមផ្ទាំងឧបករណ៍ (Collapse Mini Tools)"
+            title="បង្រួម (Esc)"
+            class="group flex h-8 w-8 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-600 transition-colors hover:border-amber-500 hover:bg-amber-500 hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-amber-400 dark:hover:bg-amber-400 dark:hover:text-slate-950"
+          >
+            <component :is="isTopAnchored ? ChevronUp : ChevronDown" class="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline Corner Position Picker Bar -->
+      <div
+        v-if="isPositionPickerOpen"
+        class="border-b border-slate-200 bg-amber-50/70 px-3 py-2 dark:border-slate-700/90 dark:bg-slate-800/95"
+      >
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="text-[11px] font-bold text-slate-800 dark:text-slate-200">
+            ជ្រើសរើសជ្រុងទីតាំង ឬចាប់អូសផ្ទាល់:
+          </span>
+          <span
+            v-if="miniToolsPosition === 'custom'"
+            class="text-[10px] font-bold text-amber-800 dark:text-amber-300"
+          >
+            ទីតាំងផ្ទាល់ខ្លួន
+          </span>
+        </div>
+        <div class="grid grid-cols-4 gap-1">
+          <button
+            v-for="preset in cornerPresets"
+            :key="preset.id"
+            type="button"
+            @click="selectCornerPreset(preset.id)"
+            class="rounded-lg border px-1.5 py-1.5 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-amber-500"
+            :class="
+              miniToolsPosition === preset.id
+                ? 'border-amber-500 bg-amber-500 text-slate-950 dark:border-amber-400 dark:bg-amber-400 dark:text-slate-950'
+                : 'border-slate-300 bg-white text-slate-700 hover:border-amber-500 hover:bg-amber-50 hover:text-amber-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-amber-400 dark:hover:bg-amber-500/20 dark:hover:text-amber-200'
+            "
+          >
+            {{ preset.shortKh }}
+          </button>
+        </div>
       </div>
 
       <!-- Quick Switcher Strip when inside a specific tool -->

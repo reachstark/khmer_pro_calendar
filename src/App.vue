@@ -13,6 +13,7 @@ import MobileBottomNav from '@/components/MobileBottomNav.vue'
 import SeasonAnimation from '@/components/SeasonAnimation.vue'
 import ZodiacYearCard from '@/components/ZodiacYearCard.vue'
 import TodayCalendarCard from '@/components/TodayCalendarCard.vue'
+import DesktopWeatherCard from '@/components/DesktopWeatherCard.vue'
 import DesktopMiniToolsCard from '@/components/DesktopMiniToolsCard.vue'
 import ShareCalendarBanner from '@/components/ShareCalendarBanner.vue'
 import { inject } from '@vercel/analytics'
@@ -172,30 +173,39 @@ onUnmounted(() => {
       class="flex-1 w-full max-w-7xl mx-auto py-3 sm:py-6 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:px-6 pb-6 lg:pb-8"
     >
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
-        <!-- Main Column (Left/Center on Desktop) with Touch Swipe Navigation -->
-        <div
-          class="lg:col-span-8 flex flex-col gap-4 sm:gap-5 touch-pan-y"
-          :class="{ 'transition-transform duration-200 ease-out': !isSwiping }"
-          :style="swipeOffsetX !== 0 ? { transform: `translateX(${swipeOffsetX}px)` } : undefined"
-          @touchstart.passive="handleCalendarTouchStart"
-          @touchmove.passive="handleCalendarTouchMove"
-          @touchend.passive="handleCalendarTouchEnd"
-          @touchcancel.passive="handleCalendarTouchCancel"
-        >
-          <!-- Month Banner Card (Cambodia Month Artwork & Color Theme) -->
-          <MonthBannerCard />
+        <!-- Main Column (Left/Center on Desktop) -->
+        <div class="lg:col-span-8 flex flex-col gap-4 sm:gap-5 min-w-0">
+          <!-- Touch Swipe Navigation Wrapper for Calendar Views -->
+          <div
+            class="flex flex-col gap-4 sm:gap-5 touch-pan-y"
+            :class="{ 'transition-transform duration-200 ease-out': !isSwiping }"
+            :style="swipeOffsetX !== 0 ? { transform: `translateX(${swipeOffsetX}px)` } : undefined"
+            @touchstart.passive="handleCalendarTouchStart"
+            @touchmove.passive="handleCalendarTouchMove"
+            @touchend.passive="handleCalendarTouchEnd"
+            @touchcancel.passive="handleCalendarTouchCancel"
+          >
+            <!-- Month Banner Card (Cambodia Month Artwork & Color Theme) -->
+            <MonthBannerCard />
 
-          <!-- New Year Countdown Timer (Visible 1 week before New Year's Eve) -->
-          <NewYearCountdown />
+            <!-- New Year Countdown Timer (Visible 1 week before New Year's Eve) -->
+            <NewYearCountdown />
 
-          <!-- Calendar Matrix Grid (Animated Month Transitions) -->
-          <CalendarGrid />
+            <!-- Calendar Matrix Grid (Animated Month Transitions) -->
+            <CalendarGrid />
+          </div>
+
+          <!-- Share Website with Friends Banner (Directly Below Calendar UI) -->
+          <ShareCalendarBanner />
         </div>
 
         <!-- Sidebar Column (Right on Desktop) -->
         <div class="lg:col-span-4 flex flex-col gap-4 sm:gap-5">
           <!-- Playful Tear-Off Today Khmer Lunar Date Card -->
           <TodayCalendarCard />
+
+          <!-- Live Cambodia Weather Forecast Card (Desktop View) -->
+          <DesktopWeatherCard />
 
           <!-- Zodiac Animal of the Year Highlight Card (Main Screen) -->
           <ZodiacYearCard />
@@ -206,9 +216,6 @@ onUnmounted(() => {
           </div>
         </div>
       </div>
-
-      <!-- Share Website with Friends Banner (Bottom of Calendar UI) -->
-      <ShareCalendarBanner class="mt-5 sm:mt-6 lg:mt-7" />
     </main>
 
     <!-- Footer Attribution & Live Visitor Counter (Safe-Area Aware) -->

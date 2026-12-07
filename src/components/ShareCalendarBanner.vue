@@ -130,127 +130,123 @@ async function handleNativeShare() {
       class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500/80 via-amber-400 to-amber-600/80"
     ></div>
 
-    <div class="lg:grid lg:grid-cols-12 lg:items-center lg:gap-7">
-      <!-- Left / Top Band: Brand Identity + Invitation + Copy Link Bar -->
-      <div class="lg:col-span-7 space-y-3.5 sm:space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div class="flex items-start sm:items-center gap-3 min-w-0">
-            <div
-              class="h-11 w-11 sm:h-12 sm:w-12 shrink-0 rounded-2xl shadow-md shadow-amber-500/20 ring-1 ring-amber-400/40"
-            >
-              <AppLogo class="h-full w-full" />
-            </div>
-            <div class="min-w-0">
-              <h2
-                id="share-calendar-heading"
-                class="text-sm sm:text-base lg:text-lg font-extrabold text-slate-900 dark:text-white leading-snug"
-              >
-                ចែករំលែកប្រតិទិនខ្មែរទៅកាន់មិត្តភក្តិ និងគ្រួសារ
-              </h2>
-              <p
-                class="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed"
-              >
-                ជួយចែករំលែកគេហទំព័រមើលថ្ងៃសីល បុណ្យជាតិ និងចន្ទគតិខ្មែរ ដល់មនុស្សជាទីស្រឡាញ់របស់អ្នក
-              </p>
-            </div>
-          </div>
-
-          <!-- Tablet-only inline placement of Include Today toggle (sm to lg-1) -->
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="includeTodayDate"
-            @click="includeTodayDate = !includeTodayDate"
-            class="hidden sm:inline-flex lg:hidden min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
-            :class="
-              includeTodayDate
-                ? 'border-amber-500 bg-amber-500/20 text-amber-950 dark:border-amber-400 dark:bg-amber-400/20 dark:text-amber-200'
-                : 'border-slate-300 bg-slate-50 text-slate-700 hover:border-amber-500 hover:bg-amber-50 hover:text-amber-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-amber-400 dark:hover:bg-amber-500/20 dark:hover:text-amber-200'
-            "
+    <div class="space-y-3.5 sm:space-y-4">
+      <!-- Top Band: Brand Identity + Invitation + Include Today Switch (sm+) -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3 min-w-0">
+          <div
+            class="h-11 w-11 sm:h-12 sm:w-12 shrink-0 rounded-2xl shadow-md shadow-amber-500/20 ring-1 ring-amber-400/40"
           >
-            <CalendarCheck
-              class="h-4 w-4 shrink-0"
-              :class="
-                includeTodayDate
-                  ? 'text-amber-700 dark:text-amber-300'
-                  : 'text-amber-600 dark:text-amber-400'
-              "
-            />
-            <span>ភ្ជាប់ថ្ងៃចន្ទគតិថ្ងៃនេះ</span>
-          </button>
-        </div>
-
-        <!-- Copy Link Bar (Stacks on narrow phones, inline row from sm+) -->
-        <div
-          class="flex flex-col sm:flex-row sm:items-center gap-2 rounded-2xl border border-slate-200/95 bg-slate-50/90 p-2 dark:border-slate-700 dark:bg-slate-800/85"
-        >
-          <div class="flex min-h-11 flex-1 items-center gap-2.5 px-2.5 min-w-0">
-            <span
-              class="rounded-lg border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/20 dark:text-amber-200 shrink-0"
-            >
-              តំណភ្ជាប់
-            </span>
-            <span
-              class="select-all truncate text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100"
-              :title="currentOriginUrl"
-            >
-              {{ displayHost }}
-            </span>
+            <AppLogo class="h-full w-full" />
           </div>
-
-          <button
-            type="button"
-            @click="handleCopyShare"
-            class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-extrabold transition-colors active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
-            :class="
-              isLinkCopied
-                ? 'bg-emerald-500 text-slate-950 dark:bg-emerald-400 dark:text-slate-950'
-                : 'bg-amber-500 text-slate-950 hover:bg-amber-400 dark:bg-amber-400 dark:text-slate-950 dark:hover:bg-amber-300'
-            "
-          >
-            <component :is="isLinkCopied ? Check : Copy" class="h-4 w-4 shrink-0" />
-            <span>{{
-              isLinkCopied
-                ? 'ចម្លងរួចរាល់!'
-                : includeTodayDate
-                  ? 'ចម្លងសារ និងតំណភ្ជាប់'
-                  : 'ចម្លងតំណភ្ជាប់'
-            }}</span>
-          </button>
+          <div class="min-w-0">
+            <h2
+              id="share-calendar-heading"
+              class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-snug"
+            >
+              ចែករំលែកប្រតិទិនខ្មែរទៅកាន់មិត្តភក្តិ និងគ្រួសារ
+            </h2>
+            <p
+              class="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed"
+            >
+              ជួយចែករំលែកគេហទំព័រមើលថ្ងៃសីល បុណ្យជាតិ និងចន្ទគតិខ្មែរ ដល់មនុស្សជាទីស្រឡាញ់របស់អ្នក
+            </p>
+          </div>
         </div>
 
-        <!-- Live Preview when "Include today's Khmer date" is active -->
-        <div
-          v-if="includeTodayDate"
-          role="status"
-          class="rounded-xl border border-amber-500/35 bg-amber-50/75 px-3 py-2 text-xs text-slate-800 dark:border-amber-400/35 dark:bg-amber-500/12 dark:text-slate-200 leading-relaxed"
-        >
-          <span class="font-bold text-amber-900 dark:text-amber-300">សារភ្ជាប់:</span>
-          <span class="ml-1 font-medium">{{ shareMessage }}</span>
-        </div>
-
-        <!-- Clipboard fallback error alert -->
-        <div
-          v-if="copyError"
-          role="alert"
-          class="rounded-xl border border-red-400 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-500/60 dark:bg-red-950/60 dark:text-red-200"
-        >
-          កម្មវិធីរុករកមិនអនុញ្ញាតឱ្យចម្លងស្វ័យប្រវត្តិទេ។ សូមជ្រើសរើស និងចម្លងតំណភ្ជាប់ខាងលើដោយផ្ទាល់៖
-          <span class="font-bold underline select-all">{{ currentOriginUrl }}</span>
-        </div>
-      </div>
-
-      <!-- Right / Bottom Band: Share Options & Direct Social Channels -->
-      <div
-        class="mt-3.5 sm:mt-4 lg:mt-0 lg:col-span-5 lg:border-l lg:border-slate-200/90 lg:pl-7 dark:lg:border-slate-700/90 space-y-2.5"
-      >
-        <!-- Phone (< sm) & Desktop (>= lg) Include Today's Lunar Date Switch -->
+        <!-- Tablet & Desktop inline Include Today's Lunar Date Switch (sm+) -->
         <button
           type="button"
           role="switch"
           :aria-checked="includeTodayDate"
           @click="includeTodayDate = !includeTodayDate"
-          class="flex sm:hidden lg:flex w-full min-h-11 items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2 text-left text-xs font-bold transition-colors active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+          class="hidden sm:inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+          :class="
+            includeTodayDate
+              ? 'border-amber-500 bg-amber-500/20 text-amber-950 dark:border-amber-400 dark:bg-amber-400/20 dark:text-amber-200'
+              : 'border-slate-300 bg-slate-50 text-slate-700 hover:border-amber-500 hover:bg-amber-50 hover:text-amber-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-amber-400 dark:hover:bg-amber-500/20 dark:hover:text-amber-200'
+          "
+        >
+          <CalendarCheck
+            class="h-4 w-4 shrink-0"
+            :class="
+              includeTodayDate
+                ? 'text-amber-700 dark:text-amber-300'
+                : 'text-amber-600 dark:text-amber-400'
+            "
+          />
+          <span>ភ្ជាប់ថ្ងៃចន្ទគតិថ្ងៃនេះ</span>
+        </button>
+      </div>
+
+      <!-- Middle Band: Copy Link Bar -->
+      <div
+        class="flex flex-col sm:flex-row sm:items-center gap-2 rounded-2xl border border-slate-200/95 bg-slate-50/90 p-2 dark:border-slate-700 dark:bg-slate-800/85"
+      >
+        <div class="flex min-h-11 flex-1 items-center gap-2.5 px-2.5 min-w-0">
+          <span
+            class="rounded-lg border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/20 dark:text-amber-200 shrink-0"
+          >
+            តំណភ្ជាប់
+          </span>
+          <span
+            class="select-all truncate text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100"
+            :title="currentOriginUrl"
+          >
+            {{ displayHost }}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          @click="handleCopyShare"
+          class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-extrabold transition-colors active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+          :class="
+            isLinkCopied
+              ? 'bg-emerald-500 text-slate-950 dark:bg-emerald-400 dark:text-slate-950'
+              : 'bg-amber-500 text-slate-950 hover:bg-amber-400 dark:bg-amber-400 dark:text-slate-950 dark:hover:bg-amber-300'
+          "
+        >
+          <component :is="isLinkCopied ? Check : Copy" class="h-4 w-4 shrink-0" />
+          <span>{{
+            isLinkCopied
+              ? 'ចម្លងរួចរាល់!'
+              : includeTodayDate
+                ? 'ចម្លងសារ និងតំណភ្ជាប់'
+                : 'ចម្លងតំណភ្ជាប់'
+          }}</span>
+        </button>
+      </div>
+
+      <!-- Live Preview when "Include today's Khmer date" is active -->
+      <div
+        v-if="includeTodayDate"
+        role="status"
+        class="rounded-xl border border-amber-500/35 bg-amber-50/75 px-3 py-2 text-xs text-slate-800 dark:border-amber-400/35 dark:bg-amber-500/12 dark:text-slate-200 leading-relaxed"
+      >
+        <span class="font-bold text-amber-900 dark:text-amber-300">សារភ្ជាប់:</span>
+        <span class="ml-1 font-medium">{{ shareMessage }}</span>
+      </div>
+
+      <!-- Clipboard fallback error alert -->
+      <div
+        v-if="copyError"
+        role="alert"
+        class="rounded-xl border border-red-400 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-500/60 dark:bg-red-950/60 dark:text-red-200"
+      >
+        កម្មវិធីរុករកមិនអនុញ្ញាតឱ្យចម្លងស្វ័យប្រវត្តិទេ។ សូមជ្រើសរើស និងចម្លងតំណភ្ជាប់ខាងលើដោយផ្ទាល់៖
+        <span class="font-bold underline select-all">{{ currentOriginUrl }}</span>
+      </div>
+
+      <!-- Bottom Band: Mobile Include Today Switch + 4-Channel Share Row -->
+      <div class="space-y-2.5">
+        <!-- Phone (< sm) Include Today's Lunar Date Switch -->
+        <button
+          type="button"
+          role="switch"
+          :aria-checked="includeTodayDate"
+          @click="includeTodayDate = !includeTodayDate"
+          class="flex sm:hidden w-full min-h-11 items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2 text-left text-xs font-bold transition-colors active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
           :class="
             includeTodayDate
               ? 'border-amber-500 bg-amber-500/20 text-amber-950 dark:border-amber-400 dark:bg-amber-400/20 dark:text-amber-200'
@@ -279,8 +275,8 @@ async function handleNativeShare() {
           </span>
         </button>
 
-        <!-- Direct Channel Grid: 2 cols on Phone, 4 cols on Tablet, 2x2 on Desktop -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
+        <!-- Direct Channel Grid: 2 cols on Phone (< sm), 4 cols on sm+ (fits calendar column width cleanly) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <!-- Telegram -->
           <a
             :href="telegramShareHref"
