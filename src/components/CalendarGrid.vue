@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useCalendarState } from '@/composables/useCalendarState'
 import { useCalendarSettings } from '@/composables/useCalendarSettings'
+import { useUserEvents, type UserCalendarEvent } from '@/composables/useUserEvents'
 import {
   KHMER_WEEKDAYS,
   CHINESE_NEW_YEAR_MAP,
@@ -19,6 +20,11 @@ const { currentYear, currentMonth, calendarWeeks, navDirection, selectedDate, se
   useCalendarState()
 
 const { startOfWeek, showWeekNumbers } = useCalendarSettings()
+const { getEventsForDay } = useUserEvents()
+
+function getDayUserEvents(day: KhmerDayDetail): UserCalendarEvent[] {
+  return getEventsForDay(day.gregorian.year, day.gregorian.month, day.gregorian.day)
+}
 
 const orderedWeekdays = computed(() => {
   const list = [...KHMER_WEEKDAYS]
@@ -646,6 +652,17 @@ function isSpecialDate(day: KhmerDayDetail): boolean {
                       :class="day.holiday.isOffDay ? 'bg-red-500' : 'bg-blue-500'"
                       :title="day.holiday.titleKh"
                     ></span>
+
+                    <!-- Personal User Event Emerald Indicator -->
+                    <span
+                      v-if="getDayUserEvents(day).length > 0"
+                      class="flex h-2.5 min-w-2.5 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[8px] font-extrabold text-slate-950 ring-1 ring-emerald-200 dark:ring-emerald-900/70"
+                      :title="`ព្រឹត្តិការណ៍ផ្ទាល់ខ្លួន (${getDayUserEvents(day).length})`"
+                    >
+                      <template v-if="getDayUserEvents(day).length > 1">{{
+                        getDayUserEvents(day).length
+                      }}</template>
+                    </span>
                   </div>
                 </div>
 
@@ -709,6 +726,14 @@ function isSpecialDate(day: KhmerDayDetail): boolean {
                         class="h-2.5 w-2.5 shrink-0 object-contain"
                       />
                       <span class="truncate">{{ day.holyDayLabel }}</span>
+                    </span>
+                  </div>
+                  <div v-else-if="getDayUserEvents(day).length > 0" class="hidden sm:block mt-1">
+                    <span
+                      class="inline-flex items-center gap-1 max-w-full truncate rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800 dark:text-emerald-200 border border-emerald-500/30"
+                    >
+                      <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
+                      <span class="truncate">{{ getDayUserEvents(day)[0]?.title }}</span>
                     </span>
                   </div>
                   <div v-else-if="day.isToday" class="hidden sm:block mt-1">

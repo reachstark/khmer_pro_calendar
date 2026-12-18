@@ -9,18 +9,56 @@ import {
   Sparkles,
   Calendar,
   Share2,
+  Plus,
+  Pencil,
+  Trash2,
+  Clock,
+  Repeat,
+  CalendarCheck2,
 } from 'lucide-vue-next'
 import confetti from 'canvas-confetti'
 import { useCalendarState } from '@/composables/useCalendarState'
+import {
+  useUserEvents,
+  getCategoryMeta,
+  type UserCalendarEvent,
+} from '@/composables/useUserEvents'
 import { toKhmerNumber } from '@/utils/khmerCalendar'
-import { getKhmerZodiacByIndex } from '@/utils/khmerZodiac'
 import { getNewYear } from '@thyrith/momentkh'
 import knyRumduolAsset from '@/assets/kny_rumduol.png'
 import knyStarLanternAsset from '@/assets/kny_star_lantern.png'
 
 const { selectedDate, closeModal, selectPrevDay, selectNextDay } = useCalendarState()
+const { getEventsForDay, openCreateEventModal, openEditEventModal, deleteEvent } = useUserEvents()
 
 const isCopied = ref(false)
+const pendingDeleteEventId = ref<string | null>(null)
+
+const selectedDateUserEvents = computed<UserCalendarEvent[]>(() => {
+  if (!selectedDate.value) return []
+  const g = selectedDate.value.gregorian
+  return getEventsForDay(g.year, g.month, g.day)
+})
+
+function handleAddUserEvent() {
+  if (!selectedDate.value) return
+  pendingDeleteEventId.value = null
+  openCreateEventModal(selectedDate.value.gregorian.isoDateString)
+}
+
+function handleEditUserEvent(event: UserCalendarEvent) {
+  pendingDeleteEventId.value = null
+  openEditEventModal(event)
+}
+
+function handleDeleteUserEvent(id: string) {
+  if (pendingDeleteEventId.value !== id) {
+    pendingDeleteEventId.value = id
+    return
+  }
+  deleteEvent(id)
+  pendingDeleteEventId.value = null
+}
 
 // Mobile draggable bottom sheet state
 const sheetEl = ref<HTMLElement | null>(null)
@@ -133,11 +171,6 @@ const isKhmerNewYear = computed(() => {
   )
 })
 
-const selectedZodiac = computed(() => {
-  if (!selectedDate.value) return null
-  return getKhmerZodiacByIndex(selectedDate.value.khmer.animalYear)
-})
-
 const selectedYearSongkranTime = computed(() => {
   if (!selectedDate.value) return ''
   const ny = getNewYear(selectedDate.value.gregorian.year)
@@ -220,24 +253,26 @@ function shareDate() {
         class="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800"
       >
         <!-- Day Navigation (Prev / Next) -->
-        <div class="flex items-center gap-1">
+        <div class="flex items-center gap-1.5">
           <button
             type="button"
             @click="selectPrevDay"
-            class="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors"
+            class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-500 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
             title="ថ្ងៃមុន (Previous Day)"
+            aria-label="ថ្ងៃមុន"
           >
             <ChevronLeft class="h-4 w-4" />
           </button>
           <button
             type="button"
             @click="selectNextDay"
-            class="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors"
+            class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-500 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors"
             title="ថ្ងៃបន្ទាប់ (Next Day)"
+            aria-label="ថ្ងៃបន្ទាប់"
           >
             <ChevronRight class="h-4 w-4" />
           </button>
-          <span class="text-xs text-slate-400 font-medium ml-1">
+          <span class="text-xs text-slate-500 dark:text-slate-400 font-medium ml-1">
             {{ selectedDate.gregorian.isoDateString }}
           </span>
         </div>
@@ -247,8 +282,9 @@ function shareDate() {
           <button
             type="button"
             @click="shareDate"
-            class="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors sm:hidden"
+            class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-500 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors sm:hidden"
             title="ចែករំលែក (Share)"
+            aria-label="ចែករំលែក"
           >
             <Share2 class="h-4 w-4" />
           </button>
@@ -256,8 +292,9 @@ function shareDate() {
           <button
             type="button"
             @click="closeModal"
-            class="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 transition-colors"
+            class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-500 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors"
             title="បិទ (Close)"
+            aria-label="បិទ"
           >
             <X class="h-4 w-4" />
           </button>
@@ -288,11 +325,11 @@ function shareDate() {
           <button
             type="button"
             @click="copyKhmerDate"
-            class="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
+            class="flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all shadow-sm active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
             :class="
               isCopied
-                ? 'bg-emerald-500 text-white shadow-emerald-500/20'
-                : 'bg-amber-500 text-white hover:bg-amber-600 shadow-amber-500/20'
+                ? 'bg-emerald-500 text-slate-950 shadow-emerald-500/20'
+                : 'bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-amber-500/20'
             "
           >
             <component :is="isCopied ? Check : Copy" class="h-3.5 w-3.5" />
@@ -643,49 +680,129 @@ function shareDate() {
         </span>
       </div>
 
-      <!-- Zodiac Animal of the Year Highlight Showcase -->
+      <!-- Personal Events Section (ព្រឹត្តិការណ៍ផ្ទាល់ខ្លួន) -->
       <div
-        v-if="selectedZodiac"
-        class="mt-4 relative overflow-hidden rounded-2xl border border-amber-400/45 bg-gradient-to-br p-3.5 shadow-sm dark:border-amber-500/35"
-        :class="selectedZodiac.accentGradient"
+        class="mt-4 rounded-2xl border border-slate-200/90 bg-slate-50/80 p-3.5 sm:p-4 dark:border-slate-700/90 dark:bg-slate-800/55"
       >
-        <div class="flex items-center gap-3.5">
-          <div
-            class="relative h-16 w-16 sm:h-18 sm:w-18 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-slate-950 shadow-md shadow-amber-500/20"
-          >
-            <img
-              :src="selectedZodiac.imageUrl"
-              :alt="`ឆ្នាំ${selectedZodiac.nameKh}`"
-              class="h-full w-full object-cover"
-            />
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <div
+              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300 border border-emerald-500/30"
+            >
+              <CalendarCheck2 class="h-4 w-4" />
+            </div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                  ព្រឹត្តិការណ៍ផ្ទាល់ខ្លួន
+                </h3>
+                <span
+                  v-if="selectedDateUserEvents.length > 0"
+                  class="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-400/20 dark:text-emerald-200"
+                >
+                  {{ selectedDateUserEvents.length }}
+                </span>
+              </div>
+              <p class="text-[11px] text-slate-600 dark:text-slate-400">
+                កត់ត្រាពិធីបុណ្យ ការណាត់ជួប ឬថ្ងៃសំខាន់ៗក្នុងថ្ងៃនេះ
+              </p>
+            </div>
           </div>
 
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span
-                class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300"
+          <button
+            type="button"
+            @click="handleAddUserEvent"
+            class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-400 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 transition-colors"
+          >
+            <Plus class="h-4 w-4 shrink-0" />
+            <span>បន្ថែមព្រឹត្តិការណ៍</span>
+          </button>
+        </div>
+
+        <!-- Empty State -->
+        <div
+          v-if="selectedDateUserEvents.length === 0"
+          class="mt-3 rounded-xl border border-dashed border-slate-300/90 bg-white/75 px-3.5 py-3 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400"
+        >
+          មិនទាន់មានព្រឹត្តិការណ៍ផ្ទាល់ខ្លួនសម្រាប់ថ្ងៃនេះទេ។ ចុច «បន្ថែមព្រឹត្តិការណ៍» ដើម្បីកត់ត្រាទុក។
+        </div>
+
+        <!-- Populated User Events List -->
+        <div v-else class="mt-3 space-y-2">
+          <div
+            v-for="evt in selectedDateUserEvents"
+            :key="evt.id"
+            class="flex items-start justify-between gap-2.5 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900/90"
+          >
+            <div class="min-w-0 flex-1 select-text">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span
+                  class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold"
+                  :class="getCategoryMeta(evt.category).badgeClass"
+                >
+                  <span
+                    class="h-1.5 w-1.5 rounded-full"
+                    :class="getCategoryMeta(evt.category).dotClass"
+                  ></span>
+                  <span>{{ getCategoryMeta(evt.category).labelKh }}</span>
+                </span>
+
+                <span
+                  v-if="evt.time"
+                  class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <Clock class="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                  <span>{{ evt.time }}</span>
+                </span>
+
+                <span
+                  v-if="evt.repeatYearly"
+                  class="inline-flex items-center gap-1 rounded-md bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300"
+                >
+                  <Repeat class="h-3 w-3" />
+                  <span>រៀងរាល់ឆ្នាំ</span>
+                </span>
+              </div>
+
+              <h4 class="mt-1.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                {{ evt.title }}
+              </h4>
+
+              <p
+                v-if="evt.notes"
+                class="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line"
               >
-                ឆ្នាំសត្វប្រចាំកាលបរិច្ឆេទនេះ • Khmer Zodiac
-              </span>
-              <span
-                class="rounded-full border px-2 py-0.5 text-[10px] font-bold"
-                :class="selectedZodiac.badgeClasses"
-              >
-                {{ selectedZodiac.elementKh }} • {{ selectedZodiac.elementEn }}
-              </span>
+                {{ evt.notes }}
+              </p>
             </div>
 
-            <h4 class="mt-0.5 text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-              ឆ្នាំ{{ selectedDate.khmer.animalYearName }} {{ selectedDate.khmer.sakName }}
-              {{ selectedDate.khmer.animalYearEmoji }}
-              <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                (Year of the {{ selectedZodiac.nameEn }})
-              </span>
-            </h4>
+            <div class="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                @click="handleEditUserEvent(evt)"
+                aria-label="កែប្រែព្រឹត្តិការណ៍"
+                title="កែប្រែ"
+                class="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:border-amber-500 hover:bg-amber-50 hover:text-amber-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-amber-400 dark:hover:text-amber-300 transition-colors"
+              >
+                <Pencil class="h-4 w-4" />
+              </button>
 
-            <p class="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-              {{ selectedZodiac.traitKh }}
-            </p>
+              <button
+                type="button"
+                @click="handleDeleteUserEvent(evt.id)"
+                :aria-label="pendingDeleteEventId === evt.id ? 'បញ្ជាក់ការលុបព្រឹត្តិការណ៍' : 'លុបព្រឹត្តិការណ៍'"
+                :title="pendingDeleteEventId === evt.id ? 'ចុចម្តងទៀតដើម្បីបញ្ជាក់ការលុប' : 'លុប'"
+                class="flex min-h-11 min-w-11 items-center justify-center rounded-xl border px-2.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-red-500"
+                :class="
+                  pendingDeleteEventId === evt.id
+                    ? 'border-red-600 bg-red-600 text-white hover:bg-red-700'
+                    : 'border-slate-200 bg-slate-50 text-red-600 hover:border-red-300 hover:bg-red-50 dark:border-slate-700 dark:bg-slate-800 dark:text-red-400 dark:hover:border-red-500/50 dark:hover:bg-red-950/50'
+                "
+              >
+                <Trash2 class="h-4 w-4 shrink-0" />
+                <span v-if="pendingDeleteEventId === evt.id" class="ml-1">លុប?</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

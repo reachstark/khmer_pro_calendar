@@ -2,8 +2,11 @@
 import { computed } from 'vue'
 import { Search, CalendarDays, Settings, Sparkles } from 'lucide-vue-next'
 import { useCalendarState } from '@/composables/useCalendarState'
+import { useUserEvents } from '@/composables/useUserEvents'
 
 const {
+  currentYear,
+  currentMonth,
   todayDetail,
   goToToday,
   isSearchOpen,
@@ -12,7 +15,13 @@ const {
   monthHolidays,
 } = useCalendarState()
 
-const holidayCount = computed(() => monthHolidays.value.holidays.length)
+const { getEventsForMonth } = useUserEvents()
+
+const holidayCount = computed(
+  () =>
+    monthHolidays.value.holidays.length +
+    getEventsForMonth(currentYear.value, currentMonth.value).length,
+)
 </script>
 
 <template>

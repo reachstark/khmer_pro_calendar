@@ -16,6 +16,7 @@ import TodayCalendarCard from '@/components/TodayCalendarCard.vue'
 import DesktopWeatherCard from '@/components/DesktopWeatherCard.vue'
 import DesktopMiniToolsCard from '@/components/DesktopMiniToolsCard.vue'
 import ShareCalendarBanner from '@/components/ShareCalendarBanner.vue'
+import UserEventModal from '@/components/UserEventModal.vue'
 import { inject } from '@vercel/analytics'
 
 import { useCalendarState } from '@/composables/useCalendarState'
@@ -23,6 +24,7 @@ import { useCalendarSettings } from '@/composables/useCalendarSettings'
 import { useVisitorCount } from '@/composables/useVisitorCount'
 import { usePwaInstall } from '@/composables/usePwaInstall'
 import { useSwipeNavigation } from '@/composables/useSwipeNavigation'
+import { useUserEvents } from '@/composables/useUserEvents'
 
 const {
   prevMonth,
@@ -39,6 +41,7 @@ const {
 useCalendarSettings() // Initializes theme, font scale, start of week
 const { visitorCount } = useVisitorCount()
 const { isInstallHelpOpen } = usePwaInstall()
+const { isEventModalOpen, closeEventModal } = useUserEvents()
 
 const isDesktop = ref(typeof window !== 'undefined' ? window.innerWidth >= 1024 : false)
 
@@ -46,6 +49,7 @@ const isDesktop = ref(typeof window !== 'undefined' ? window.innerWidth >= 1024 
 const isAnyModalOpen = computed(() => {
   const isDrawerActive = isHolidaysDrawerOpen.value && !isDesktop.value
   return Boolean(
+    isEventModalOpen.value ||
     isSearchOpen.value ||
     isSettingsOpen.value ||
     isDrawerActive ||
@@ -85,6 +89,15 @@ watch(
 
 // Global Keyboard Navigation
 function handleKeyDown(e: KeyboardEvent) {
+  // Close topmost UserEventModal first on Escape even if focused inside form
+  if (isEventModalOpen.value) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      closeEventModal()
+    }
+    return
+  }
+
   // Ignore if user is currently typing in an input or select
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName || '')) {
     return
@@ -273,8 +286,11 @@ onUnmounted(() => {
     <!-- 2. Search and Find Date Modal -->
     <SearchDateModal />
 
-    <!-- 3. Calendar Settings Modal (Theme, Start of Week, Week Number, Font Size) -->
+    <!-- 3. Calendar Settings Modal (Theme, Start of Week, Week Number, Font Size, Backup) -->
     <CalendarSettingsModal />
+
+    <!-- 4. Personal Event Create / Edit Modal (LocalStorage) -->
+    <UserEventModal />
 
     <!-- Desktop-Exclusive Sticky Bottom-Left Expandable Mini Tools Card -->
     <DesktopMiniToolsCard />

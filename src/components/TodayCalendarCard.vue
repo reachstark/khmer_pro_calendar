@@ -156,7 +156,7 @@ onUnmounted(() => {
       <button
         type="button"
         @click="handleTearOffClick"
-        title="ចុចដើម្បីលោតទៅថ្ងៃនេះលើប្រតិទិន (Jump to Today)"
+        title="ចុចដើម្បីលោតទៅថ្ងៃនេះលើប្រតិទិន"
         class="group/leaf relative flex w-[4.5rem] sm:w-20 shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-300/90 bg-white text-center shadow-md shadow-slate-900/10 transition-transform duration-200 hover:-rotate-2 hover:-translate-y-0.5 hover:border-amber-500 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 dark:border-slate-600 dark:bg-slate-800 dark:shadow-black/50 dark:hover:border-amber-400"
         :class="isLeafBouncing ? 'scale-95 -rotate-3' : ''"
       >
