@@ -18,10 +18,7 @@ import {
   GripVertical,
   Move,
 } from 'lucide-vue-next'
-import {
-  useCalendarSettings,
-  type MiniToolsPosition,
-} from '@/composables/useCalendarSettings'
+import { useCalendarSettings, type MiniToolsPosition } from '@/composables/useCalendarSettings'
 import { useCalendarState } from '@/composables/useCalendarState'
 import { toKhmerNumber } from '@/utils/khmerCalendar'
 import {
@@ -34,6 +31,7 @@ import {
   calculateDateSpan,
   calculateAgeAndKhmerBirth,
   convertKhmerEras,
+  parseBirthDateInput,
   toArabicNumber,
   formatIsoDate,
   type KhmerEraType,
@@ -218,32 +216,29 @@ const expandedMaxHeightStyle = computed<Record<string, string>>(() => {
   }
 })
 
-const secondaryTools: {
-  id: Exclude<ToolId, 'all' | 'number-to-text'>
+const toolTiles: {
+  id: Exclude<ToolId, 'all'>
   titleKh: string
-  titleEn: string
-  descKh: string
   icon: Component
 }[] = [
   {
+    id: 'number-to-text',
+    titleKh: 'លេខជាអក្សរ',
+    icon: Languages,
+  },
+  {
     id: 'date-span',
-    titleKh: 'គណនាគម្លាតថ្ងៃ និងថ្ងៃធ្វើការ',
-    titleEn: 'Date Difference & Workdays',
-    descKh: 'រាប់ចំនួនថ្ងៃសរុប ថ្ងៃធ្វើការ និងថ្ងៃបុណ្យឈប់សម្រាក',
+    titleKh: 'គម្លាតថ្ងៃ',
     icon: CalendarRange,
   },
   {
     id: 'age-lookup',
-    titleKh: 'គណនាអាយុ និងថ្ងៃកំណើតខ្មែរ',
-    titleEn: 'Age & Khmer Lunar Birth',
-    descKh: 'មើលអាយុពិតប្រាកដ ថ្ងៃចន្ទគតិ និងឆ្នាំសត្វខ្មែរ',
+    titleKh: 'អាយុ និងឆ្នាំសត្វ',
     icon: Cake,
   },
   {
     id: 'era-numerals',
-    titleKh: 'បំប្លែងសករាជ និងតួលេខខ្មែរ',
-    titleEn: 'Era & Khmer Numerals',
-    descKh: 'បំប្លែង ព.ស. / គ.ស. / ច.ស. / ម.ស. និងលេខ ០-៩',
+    titleKh: 'បម្លែងសករាជ',
     icon: Hash,
   },
 ]
@@ -280,9 +275,9 @@ function copyText(text: string, key: string) {
 }
 
 const collapsedSubtitle = computed(() => {
-  if (!lastUsedTool.value) return '៤ មុខងារ • ចុចដើម្បីបើកប្រើ'
+  if (!lastUsedTool.value) return '៤ មុខងារ'
   const found = quickTabs.find((t) => t.id === lastUsedTool.value)
-  return found ? `កំពុងប្រើ: ${found.shortKh}` : '៤ មុខងារ • ចុចដើម្បីបើកប្រើ'
+  return found ? found.shortKh : '៤ មុខងារ'
 })
 
 // ============================================================================
@@ -305,8 +300,6 @@ const capOptions: { id: EnglishCapitalization; label: string }[] = [
   { id: 'none', label: 'lowercase' },
   { id: 'uppercase', label: 'UPPERCASE' },
 ]
-
-const livePreviewExample = computed(() => numberToText('12,500', { locale: 'km', useRiel: true }))
 
 const convertedNumberText = computed(() =>
   numberToText(numInput.value, {
@@ -362,9 +355,16 @@ const dateSpanCopySummary = computed(() => {
 // ============================================================================
 // Tool 3: Age & Khmer Birth Day Lookup State
 // ============================================================================
-const birthIsoInput = ref('')
+const birthDateInput = ref('')
+const hasBlurredBirthDate = ref(false)
 
-const ageOutcome = computed(() => calculateAgeAndKhmerBirth(birthIsoInput.value))
+const ageOutcome = computed<ReturnType<typeof calculateAgeAndKhmerBirth>>(() => {
+  if (!birthDateInput.value.trim()) return calculateAgeAndKhmerBirth('')
+  const birthIso = parseBirthDateInput(birthDateInput.value)
+  return birthIso
+    ? calculateAgeAndKhmerBirth(birthIso)
+    : ({ ok: false, reason: 'invalid' } as const)
+})
 
 const ageCopySummary = computed(() => {
   if (!ageOutcome.value.ok) return ''
@@ -376,6 +376,11 @@ function jumpToBirthDateOnCalendar() {
   if (!ageOutcome.value.ok) return
   const g = ageOutcome.value.data.birthDetail.gregorian
   goToDate(g.year, g.month - 1)
+}
+
+function clearBirthDate() {
+  birthDateInput.value = ''
+  hasBlurredBirthDate.value = false
 }
 
 // ============================================================================
@@ -475,7 +480,9 @@ onUnmounted(() => {
           >
             ឧបករណ៍ជំនួយ
           </p>
-          <p class="text-[11px] font-medium text-slate-600 dark:text-slate-300 leading-tight mt-0.5">
+          <p
+            class="text-[11px] font-medium text-slate-600 dark:text-slate-300 leading-tight mt-0.5"
+          >
             {{ collapsedSubtitle }}
           </p>
         </div>
@@ -535,13 +542,6 @@ onUnmounted(() => {
             <h2 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
               ឧបករណ៍ជំនួយ
             </h2>
-            <p class="text-[11px] text-slate-600 dark:text-slate-300 truncate">
-              {{
-                activeTool === 'all'
-                  ? 'ជ្រើសរើសមុខងារដើម្បីប្រើប្រាស់ផ្ទាល់'
-                  : 'Mini Tools Workspace'
-              }}
-            </p>
           </div>
         </div>
 
@@ -647,77 +647,31 @@ onUnmounted(() => {
       <!-- Scrollable Workspace Body -->
       <div class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-white dark:bg-slate-900">
         <!-- ================================================================
-             VIEW 0: ALL MINI TOOLS DIRECTORY (Asymmetric Hierarchy)
+             VIEW 0: MINI TOOLS DIRECTORY
              ================================================================ -->
         <template v-if="activeTool === 'all'">
-          <!-- Flagship Tool Feature: Number to Text -->
-          <button
-            type="button"
-            @click="openTool('number-to-text')"
-            class="group w-full rounded-xl border border-amber-500/50 bg-amber-50/80 p-3.5 text-left transition-colors hover:border-amber-500 hover:bg-amber-100/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 dark:border-amber-400/45 dark:bg-amber-500/12 dark:hover:border-amber-400 dark:hover:bg-amber-500/22"
-          >
-            <div class="flex items-center justify-between gap-2.5">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <div
-                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950 transition-colors group-hover:bg-amber-400 dark:bg-amber-400 dark:group-hover:bg-amber-300"
-                >
-                  <Languages class="h-4 w-4" />
-                </div>
-                <div class="min-w-0">
-                  <h3
-                    class="text-xs sm:text-sm font-extrabold text-slate-900 transition-colors group-hover:text-amber-950 dark:text-white dark:group-hover:text-amber-200"
-                  >
-                    បំប្លែងលេខជាអក្សរ • Number to Text
-                  </h3>
-                  <p class="text-[11px] font-medium text-slate-700 dark:text-slate-200 mt-0.5">
-                    អានចំនួនលេខជាអក្សរខ្មែរ និងអង់គ្លេស ព្រមទាំងឯកតារៀល (៛)
-                  </p>
-                </div>
-              </div>
-              <ChevronRight
-                class="h-4 w-4 shrink-0 text-amber-700 transition-all group-hover:translate-x-0.5 group-hover:text-amber-900 dark:text-amber-300 dark:group-hover:text-amber-200"
-              />
-            </div>
-
-            <div
-              class="mt-2.5 rounded-lg border border-amber-500/30 bg-white px-2.5 py-1.5 text-[11px] text-slate-700 dark:border-amber-400/30 dark:bg-slate-900/95 dark:text-slate-200"
-            >
-              <span class="font-semibold text-amber-800 dark:text-amber-300">ឧ. ១២,៥០០ ៛ :</span>
-              <span class="ml-1 font-bold text-slate-900 dark:text-white">{{
-                livePreviewExample
-              }}</span>
-            </div>
-          </button>
-
-          <!-- Supporting Tools Compact List -->
-          <div
-            class="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200/95 bg-slate-50/70 dark:divide-slate-700/80 dark:border-slate-700 dark:bg-slate-800/85"
-          >
+          <div class="grid grid-cols-2 gap-2">
             <button
-              v-for="tool in secondaryTools"
+              v-for="tool in toolTiles"
               :key="tool.id"
               type="button"
               @click="openTool(tool.id)"
-              class="group flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-amber-50/85 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-500 dark:hover:bg-amber-500/15"
+              class="group flex min-h-24 flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition-colors hover:border-amber-500/70 hover:bg-amber-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 dark:border-slate-700 dark:bg-slate-800/80 dark:hover:border-amber-400/70 dark:hover:bg-amber-500/10"
             >
-              <div
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-500/25 bg-amber-500/10 text-amber-700 transition-colors group-hover:border-amber-500 group-hover:bg-amber-500 group-hover:text-slate-950 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-300 dark:group-hover:border-amber-400 dark:group-hover:bg-amber-400 dark:group-hover:text-slate-950"
-              >
-                <component :is="tool.icon" class="h-4 w-4" />
-              </div>
-              <div class="min-w-0 flex-1">
-                <p
-                  class="text-xs font-bold text-slate-900 transition-colors group-hover:text-amber-900 dark:text-slate-100 dark:group-hover:text-amber-200 truncate"
-                >
+              <component
+                :is="tool.icon"
+                class="h-5 w-5 text-amber-700 dark:text-amber-300"
+                aria-hidden="true"
+              />
+              <div class="mt-3 flex w-full items-center justify-between gap-1">
+                <p class="text-xs font-extrabold text-slate-900 dark:text-slate-100">
                   {{ tool.titleKh }}
                 </p>
-                <p class="text-[11px] text-slate-600 dark:text-slate-300 truncate">
-                  {{ tool.descKh }}
-                </p>
+                <ChevronRight
+                  class="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-amber-700 dark:group-hover:text-amber-300"
+                  aria-hidden="true"
+                />
               </div>
-              <ChevronRight
-                class="h-4 w-4 shrink-0 text-slate-400 transition-all group-hover:translate-x-0.5 group-hover:text-amber-600 dark:text-slate-400 dark:group-hover:text-amber-300"
-              />
             </button>
           </div>
         </template>
@@ -1021,12 +975,14 @@ onUnmounted(() => {
             v-else
             class="space-y-2.5 rounded-xl border border-slate-200/95 bg-slate-50/90 p-3 dark:border-slate-700 dark:bg-slate-800/90"
           >
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <p class="text-sm font-extrabold text-slate-900 dark:text-white">
-                  សរុប {{ toKhmerNumber(dateSpanOutcome.data.totalDays) }} ថ្ងៃ
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">ថ្ងៃសរុប</p>
+                <p class="text-3xl font-black leading-tight text-slate-950 dark:text-white">
+                  {{ toKhmerNumber(dateSpanOutcome.data.totalDays) }}
+                  <span class="text-sm font-bold">ថ្ងៃ</span>
                 </p>
-                <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <p class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                   {{ toKhmerNumber(dateSpanOutcome.data.years) }} ឆ្នាំ
                   {{ toKhmerNumber(dateSpanOutcome.data.months) }} ខែ
                   {{ toKhmerNumber(dateSpanOutcome.data.days) }} ថ្ងៃ
@@ -1051,27 +1007,27 @@ onUnmounted(() => {
               <div
                 class="rounded-lg border border-slate-200/90 bg-white p-2 dark:border-slate-600/80 dark:bg-slate-900"
               >
-                <p class="text-xs font-extrabold text-slate-900 dark:text-white">
+                <p class="text-2xl font-black leading-tight text-slate-950 dark:text-white">
                   {{ toKhmerNumber(dateSpanOutcome.data.workdays) }}
                 </p>
                 <p class="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                  ថ្ងៃធ្វើការសុទ្ធ
+                  ថ្ងៃធ្វើការ
                 </p>
               </div>
               <div
                 class="rounded-lg border border-slate-200/90 bg-white p-2 dark:border-slate-600/80 dark:bg-slate-900"
               >
-                <p class="text-xs font-extrabold text-slate-900 dark:text-white">
+                <p class="text-2xl font-black leading-tight text-slate-950 dark:text-white">
                   {{ toKhmerNumber(dateSpanOutcome.data.weekendDays) }}
                 </p>
                 <p class="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                  សៅរ៍ និងអាទិត្យ
+                  ចុងសប្ដាហ៍
                 </p>
               </div>
               <div
                 class="rounded-lg border border-amber-500/35 bg-amber-50/60 p-2 dark:border-amber-400/40 dark:bg-amber-500/12"
               >
-                <p class="text-xs font-extrabold text-amber-800 dark:text-amber-300">
+                <p class="text-2xl font-black leading-tight text-amber-800 dark:text-amber-300">
                   {{ toKhmerNumber(dateSpanOutcome.data.publicHolidaysOff) }}
                 </p>
                 <p class="text-[10px] font-semibold text-amber-900/80 dark:text-amber-200/90">
@@ -1103,21 +1059,26 @@ onUnmounted(() => {
               for="mini-birth-date"
               class="block text-xs font-bold text-slate-800 dark:text-slate-100 mb-1.5"
             >
-              ជ្រើសរើសថ្ងៃខែឆ្នាំកំណើត (សុរិយគតិ)
+              ថ្ងៃកំណើត
             </label>
             <div class="flex items-center gap-2">
               <input
                 id="mini-birth-date"
-                v-model="birthIsoInput"
-                type="date"
-                min="1900-01-01"
-                :max="formatIsoDate(new Date())"
-                class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 transition-colors hover:border-amber-500/70 focus:border-amber-500 focus-visible:outline-2 focus-visible:outline-amber-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:[color-scheme:dark] dark:hover:border-amber-400/80 dark:focus:border-amber-400"
+                v-model="birthDateInput"
+                type="text"
+                inputmode="text"
+                autocomplete="bday"
+                maxlength="11"
+                placeholder="DD-MMM-YYYY"
+                @focus="hasBlurredBirthDate = false"
+                @blur="hasBlurredBirthDate = true"
+                class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 placeholder-slate-400 transition-colors hover:border-amber-500/70 focus:border-amber-500 focus-visible:outline-2 focus-visible:outline-amber-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:placeholder-slate-400 dark:hover:border-amber-400/80 dark:focus:border-amber-400"
               />
               <button
-                v-if="birthIsoInput"
+                v-if="birthDateInput"
                 type="button"
-                @click="birthIsoInput = ''"
+                @click="clearBirthDate"
+                aria-label="សម្អាតថ្ងៃកំណើត"
                 class="rounded-xl border border-slate-300 bg-slate-100 px-2.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-amber-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-rose-400 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
               >
                 សម្អាត
@@ -1130,13 +1091,12 @@ onUnmounted(() => {
             class="rounded-xl border border-dashed border-slate-300 bg-slate-50/90 p-4 text-center dark:border-slate-600 dark:bg-slate-800/70"
           >
             <p class="text-xs font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
-              បញ្ចូលថ្ងៃខែឆ្នាំកំណើតរបស់អ្នក ដើម្បីគណនាអាយុពិតប្រាកដ ថ្ងៃកំណើតតាមចន្ទគតិខ្មែរ
-              និងឆ្នាំសត្វ។
+              បញ្ចូលថ្ងៃកំណើត ដើម្បីមើលអាយុ និងឆ្នាំសត្វ។
             </p>
           </div>
 
           <div
-            v-else-if="!ageOutcome.ok"
+            v-else-if="!ageOutcome.ok && hasBlurredBirthDate"
             role="alert"
             class="rounded-xl border border-red-400 bg-red-50 p-3 dark:border-red-500/60 dark:bg-red-950/60"
           >
@@ -1144,40 +1104,55 @@ onUnmounted(() => {
               {{
                 ageOutcome.reason === 'future_date'
                   ? 'ថ្ងៃកំណើតមិនអាចលើសពីថ្ងៃបច្ចុប្បន្នបានទេ'
-                  : 'កាលបរិច្ឆេទមិនត្រឹមត្រូវ'
+                  : 'ប្រើទម្រង់ DD-MMM-YYYY ឧ. 25-May-1994'
               }}
-            </p>
-            <p class="text-[11px] text-red-700 dark:text-red-300 mt-0.5">
-              សូមជ្រើសរើសថ្ងៃខែឆ្នាំកំណើតចន្លោះឆ្នាំ ១៩០០ រហូតដល់ថ្ងៃនេះ។
             </p>
           </div>
 
           <div
-            v-else
+            v-else-if="ageOutcome.ok"
             class="space-y-2.5 rounded-xl border border-slate-200/95 bg-slate-50/90 p-3 dark:border-slate-700 dark:bg-slate-800/90"
           >
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <p class="text-sm font-extrabold text-slate-900 dark:text-white">
-                  {{ toKhmerNumber(ageOutcome.data.years) }} ឆ្នាំ
+            <div class="grid grid-cols-[1.15fr_1fr] gap-2">
+              <div
+                class="flex flex-col justify-center rounded-xl border border-amber-500/40 bg-amber-50 p-3 dark:border-amber-400/35 dark:bg-amber-500/10"
+              >
+                <p class="text-[11px] font-bold text-amber-900 dark:text-amber-200">អាយុ</p>
+                <p class="mt-1 text-3xl font-black leading-none text-slate-950 dark:text-white">
+                  {{ toKhmerNumber(ageOutcome.data.years) }}
+                  <span class="text-sm font-bold">ឆ្នាំ</span>
+                </p>
+                <p class="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   {{ toKhmerNumber(ageOutcome.data.months) }} ខែ
                   {{ toKhmerNumber(ageOutcome.data.days) }} ថ្ងៃ
                 </p>
-                <p class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  រស់នៅសរុប {{ toKhmerNumber(ageOutcome.data.totalDaysLived.toLocaleString()) }}
-                  ថ្ងៃ
-                </p>
               </div>
-
-              <span
-                class="rounded-lg border border-amber-500/45 bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-900 dark:border-amber-400/45 dark:bg-amber-400/20 dark:text-amber-200"
-              >
-                {{
-                  ageOutcome.data.isBirthdayToday
-                    ? 'រីករាយថ្ងៃខួបកំណើត!'
-                    : `ខួបបន្ទាប់: ${toKhmerNumber(ageOutcome.data.daysUntilNextBirthday)} ថ្ងៃទៀត`
-                }}
-              </span>
+              <div class="grid grid-rows-2 gap-2">
+                <div
+                  class="rounded-xl border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-600 dark:bg-slate-900"
+                >
+                  <p class="text-xl font-black leading-tight text-slate-950 dark:text-white">
+                    {{ toKhmerNumber(ageOutcome.data.totalDaysLived.toLocaleString()) }}
+                  </p>
+                  <p class="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                    ថ្ងៃរស់នៅ
+                  </p>
+                </div>
+                <div
+                  class="rounded-xl border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-600 dark:bg-slate-900"
+                >
+                  <p class="text-xl font-black leading-tight text-slate-950 dark:text-white">
+                    {{
+                      ageOutcome.data.isBirthdayToday
+                        ? 'ថ្ងៃនេះ'
+                        : toKhmerNumber(ageOutcome.data.daysUntilNextBirthday)
+                    }}
+                  </p>
+                  <p class="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                    {{ ageOutcome.data.isBirthdayToday ? 'ថ្ងៃខួបកំណើត' : 'ថ្ងៃដល់ខួបបន្ទាប់' }}
+                  </p>
+                </div>
+              </div>
             </div>
 
             <!-- Zodiac & Lunar Birth Card -->

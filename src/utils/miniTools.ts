@@ -45,6 +45,48 @@ export function formatIsoDate(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
+export function parseBirthDateInput(input: string): string | null {
+  const value = input.trim()
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (isoMatch) {
+    return parseLocalIsoDate(value) ? value : null
+  }
+
+  const match = /^(\d{2})-([a-z]{3})-(\d{4})$/i.exec(value)
+  if (!match) return null
+
+  const monthIndex = [
+    'jan',
+    'feb',
+    'mar',
+    'apr',
+    'may',
+    'jun',
+    'jul',
+    'aug',
+    'sep',
+    'oct',
+    'nov',
+    'dec',
+  ].indexOf(match[2]!.toLowerCase())
+  if (monthIndex === -1) return null
+
+  const day = Number(match[1])
+  const year = Number(match[3])
+  const date = new Date(year, monthIndex, day)
+  if (
+    year < 1900 ||
+    year > 2100 ||
+    date.getFullYear() !== year ||
+    date.getMonth() !== monthIndex ||
+    date.getDate() !== day
+  ) {
+    return null
+  }
+
+  return formatIsoDate(date)
+}
+
 function diffYearsMonthsDays(
   start: Date,
   end: Date,

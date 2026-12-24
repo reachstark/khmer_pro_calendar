@@ -740,7 +740,17 @@ export function getKhmerDayDetail(date: Date): KhmerDayDetail {
   const day = date.getDate()
 
   const converted = fromGregorian(year, month, day)
-  const k = converted.khmer
+  const convertedKhmer = converted.khmer
+  const expectedAnimalYearIndex = (((convertedKhmer.beYear + 4) % 12) + 12) % 12
+  const k =
+    convertedKhmer.beYear === year + 544 && convertedKhmer.animalYear !== expectedAnimalYearIndex
+      ? {
+          ...convertedKhmer,
+          animalYear: expectedAnimalYearIndex as typeof convertedKhmer.animalYear,
+          animalYearName:
+            constants.AnimalYearNames[expectedAnimalYearIndex] ?? convertedKhmer.animalYearName,
+        }
+      : convertedKhmer
   const g = converted.gregorian
 
   const holyInfo = getHolyDayInfo(year, month, day, k)
