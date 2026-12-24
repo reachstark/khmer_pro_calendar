@@ -31,6 +31,7 @@ import {
   calculateDateSpan,
   calculateAgeAndKhmerBirth,
   convertKhmerEras,
+  normalizeBirthDateInput,
   parseBirthDateInput,
   toArabicNumber,
   formatIsoDate,
@@ -41,6 +42,7 @@ type ToolId = 'all' | 'number-to-text' | 'date-span' | 'age-lookup' | 'era-numer
 
 const {
   enableMiniTools,
+  miniToolsExpanded,
   miniToolsPosition,
   miniToolsCoords,
   setMiniToolsPosition,
@@ -53,7 +55,7 @@ const viewportW = ref(typeof window !== 'undefined' ? window.innerWidth : 1440)
 const viewportH = ref(typeof window !== 'undefined' ? window.innerHeight : 900)
 const isDesktop = computed(() => viewportW.value >= 1024)
 
-const isExpanded = ref(false)
+const isExpanded = miniToolsExpanded
 const isPositionPickerOpen = ref(false)
 const activeTool = ref<ToolId>('all')
 const lastUsedTool = ref<Exclude<ToolId, 'all'> | null>(null)
@@ -378,6 +380,11 @@ function jumpToBirthDateOnCalendar() {
   goToDate(g.year, g.month - 1)
 }
 
+function handleBirthDateBlur() {
+  birthDateInput.value = normalizeBirthDateInput(birthDateInput.value)
+  hasBlurredBirthDate.value = true
+}
+
 function clearBirthDate() {
   birthDateInput.value = ''
   hasBlurredBirthDate.value = false
@@ -408,8 +415,7 @@ const numeralArabicOutput = computed(() => toArabicNumber(numeralTextInput.value
 function handleResize() {
   viewportW.value = window.innerWidth
   viewportH.value = window.innerHeight
-  if (!isDesktop.value && isExpanded.value) {
-    isExpanded.value = false
+  if (!isDesktop.value) {
     isPositionPickerOpen.value = false
   }
 }
@@ -1068,10 +1074,9 @@ onUnmounted(() => {
                 type="text"
                 inputmode="text"
                 autocomplete="bday"
-                maxlength="11"
-                placeholder="DD-MMM-YYYY"
+                placeholder="DD-MM-YYYY"
                 @focus="hasBlurredBirthDate = false"
-                @blur="hasBlurredBirthDate = true"
+                @blur="handleBirthDateBlur"
                 class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 placeholder-slate-400 transition-colors hover:border-amber-500/70 focus:border-amber-500 focus-visible:outline-2 focus-visible:outline-amber-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:placeholder-slate-400 dark:hover:border-amber-400/80 dark:focus:border-amber-400"
               />
               <button

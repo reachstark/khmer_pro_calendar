@@ -3,12 +3,7 @@ import { ref, watch, onMounted } from 'vue'
 export type AppTheme = 'light' | 'dark' | 'system'
 export type FontSizeScale = 'sm' | 'md' | 'lg' | 'xl'
 export type FontFamilyOption = 'google-sans' | 'kantumruy' | 'siemreap' | 'moul'
-export type MiniToolsPosition =
-  | 'bottom-left'
-  | 'bottom-right'
-  | 'top-left'
-  | 'top-right'
-  | 'custom'
+export type MiniToolsPosition = 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right' | 'custom'
 
 export interface MiniToolsCoords {
   x: number
@@ -24,6 +19,7 @@ const FONT_SIZE_KEY = 'khmer_calendar_font_size'
 const FONT_FAMILY_KEY = 'khmer_calendar_font_family'
 const SEASONS_ANIM_KEY = 'khmer_calendar_seasons_anim'
 const ENABLE_MINI_TOOLS_KEY = 'khmer_calendar_mini_tools_enabled'
+const MINI_TOOLS_EXPANDED_KEY = 'khmer_calendar_mini_tools_expanded'
 const MINI_TOOLS_POSITION_KEY = 'khmer_calendar_mini_tools_position'
 const MINI_TOOLS_COORDS_KEY = 'khmer_calendar_mini_tools_coords'
 
@@ -51,6 +47,7 @@ const fontSize = ref<FontSizeScale>('md')
 const fontFamily = ref<FontFamilyOption>('google-sans')
 const enableSeasonsAnim = ref<boolean>(true)
 const enableMiniTools = ref<boolean>(true) // Enabled by default on desktop
+const miniToolsExpanded = ref<boolean>(false)
 const miniToolsPosition = ref<MiniToolsPosition>('bottom-left')
 const miniToolsCoords = ref<MiniToolsCoords | null>(null)
 
@@ -203,6 +200,11 @@ export function useCalendarSettings() {
       enableMiniTools.value = true
     }
 
+    const savedMiniToolsExpanded = localStorage.getItem(MINI_TOOLS_EXPANDED_KEY)
+    if (savedMiniToolsExpanded !== null) {
+      miniToolsExpanded.value = savedMiniToolsExpanded === 'true'
+    }
+
     // Load mini tools position & custom coordinates
     const savedMiniPos = localStorage.getItem(MINI_TOOLS_POSITION_KEY) as MiniToolsPosition | null
     const savedCoords = parseSavedCoords(localStorage.getItem(MINI_TOOLS_COORDS_KEY))
@@ -297,6 +299,10 @@ export function useCalendarSettings() {
     localStorage.setItem(ENABLE_MINI_TOOLS_KEY, enable.toString())
   })
 
+  watch(miniToolsExpanded, (expanded) => {
+    localStorage.setItem(MINI_TOOLS_EXPANDED_KEY, expanded.toString())
+  })
+
   watch(miniToolsPosition, (pos) => {
     localStorage.setItem(MINI_TOOLS_POSITION_KEY, pos)
   })
@@ -356,6 +362,8 @@ export function useCalendarSettings() {
           previewKNY.value = e.newValue === 'true'
         } else if (e.key === ENABLE_MINI_TOOLS_KEY) {
           enableMiniTools.value = e.newValue !== 'false'
+        } else if (e.key === MINI_TOOLS_EXPANDED_KEY) {
+          miniToolsExpanded.value = e.newValue === 'true'
         } else if (
           e.key === MINI_TOOLS_POSITION_KEY &&
           e.newValue &&
@@ -377,6 +385,7 @@ export function useCalendarSettings() {
     fontFamily,
     enableSeasonsAnim,
     enableMiniTools,
+    miniToolsExpanded,
     miniToolsPosition,
     miniToolsCoords,
     previewCountdown,

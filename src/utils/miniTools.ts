@@ -45,46 +45,98 @@ export function formatIsoDate(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
-export function parseBirthDateInput(input: string): string | null {
-  const value = input.trim()
+const ENGLISH_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
+
+function parseBirthDate(input: string): Date | null {
+  const value = toArabicNumber(input).trim()
+  if (!value) return null
+
   const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (isoMatch) {
-    return parseLocalIsoDate(value) ? value : null
+  if (isoMatch) return parseLocalIsoDate(value)
+
+  let day: number
+  let month: number
+  let year: number
+
+  const dayMonthNameMatch = /^(\d{1,2})[\s./-]+([a-z]+)[\s,./-]+(\d{2,4})$/i.exec(value)
+  const monthNameDayMatch = /^([a-z]+)[\s./-]+(\d{1,2}),?[\s./-]+(\d{2,4})$/i.exec(value)
+
+  if (dayMonthNameMatch) {
+    day = Number(dayMonthNameMatch[1])
+    month = ENGLISH_MONTHS.findIndex(
+      (name) => name.toLowerCase() === dayMonthNameMatch[2]!.slice(0, 3).toLowerCase(),
+    )
+    year = Number(dayMonthNameMatch[3])
+  } else if (monthNameDayMatch) {
+    month = ENGLISH_MONTHS.findIndex(
+      (name) => name.toLowerCase() === monthNameDayMatch[1]!.slice(0, 3).toLowerCase(),
+    )
+    day = Number(monthNameDayMatch[2])
+    year = Number(monthNameDayMatch[3])
+  } else {
+    const separated = value.split(/[-/.]/)
+    const compactIsoMatch = /^(\d{4})(\d{2})(\d{2})$/.exec(value)
+    const compactIsoYear = compactIsoMatch ? Number(compactIsoMatch[1]) : 0
+    if (compactIsoMatch && compactIsoYear >= 1900 && compactIsoYear <= 2100) {
+      year = Number(compactIsoMatch[1])
+      month = Number(compactIsoMatch[2]) - 1
+      day = Number(compactIsoMatch[3])
+    } else {
+      const compact = /^\d{8}$/.test(value)
+        ? [value.slice(0, 2), value.slice(2, 4), value.slice(4)]
+        : null
+      const parts = compact ?? separated
+
+      if (parts.length !== 3 || parts.some((part) => !/^\d+$/.test(part))) return null
+      if (!compact && parts[0]!.length === 4) {
+        year = Number(parts[0])
+        month = Number(parts[1]) - 1
+        day = Number(parts[2])
+      } else {
+        day = Number(parts[0])
+        month = Number(parts[1]) - 1
+        year = Number(parts[2])
+      }
+    }
   }
 
-  const match = /^(\d{2})-([a-z]{3})-(\d{4})$/i.exec(value)
-  if (!match) return null
+  if (month < 0 || month > 11) return null
+  if (year < 100) year += year <= 49 ? 2000 : 1900
+  if (year < 1900 || year > 2100) return null
 
-  const monthIndex = [
-    'jan',
-    'feb',
-    'mar',
-    'apr',
-    'may',
-    'jun',
-    'jul',
-    'aug',
-    'sep',
-    'oct',
-    'nov',
-    'dec',
-  ].indexOf(match[2]!.toLowerCase())
-  if (monthIndex === -1) return null
-
-  const day = Number(match[1])
-  const year = Number(match[3])
-  const date = new Date(year, monthIndex, day)
-  if (
-    year < 1900 ||
-    year > 2100 ||
-    date.getFullYear() !== year ||
-    date.getMonth() !== monthIndex ||
-    date.getDate() !== day
-  ) {
+  const date = new Date(year, month, day)
+  if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) {
     return null
   }
 
-  return formatIsoDate(date)
+  return date
+}
+
+export function parseBirthDateInput(input: string): string | null {
+  const date = parseBirthDate(input)
+  return date ? formatIsoDate(date) : null
+}
+
+export function normalizeBirthDateInput(input: string): string {
+  const date = parseBirthDate(input)
+  if (!date) return input
+
+  const day = String(date.getDate()).padStart(2, '0')
+  const month = ENGLISH_MONTHS[date.getMonth()]
+  return `${day}-${month}-${date.getFullYear()}`
 }
 
 function diffYearsMonthsDays(
